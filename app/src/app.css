@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+* {
+	scrollbar-width: thin;
+	scrollbar-color: #3f3f46 transparent;
+}
+
+mark {
+	background-color: rgba(99, 102, 241, 0.28);
+	color: #e0e7ff;
+	border-radius: 3px;
+	padding: 0 2px;
+}

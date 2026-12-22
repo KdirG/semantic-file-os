@@ -1,0 +1,48 @@
+name: Chaos & Integrity CI (Windows)
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  chaos-small-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+
+      - name: Run Go unit tests
+        shell: pwsh
+        working-directory: core
+        env:
+          CGO_ENABLED: '0'
+        run: go test -v ./...
+
+      - name: Build sfos-daemon and sfos-chaos-gen
+        shell: pwsh
+        working-directory: core
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          New-Item -ItemType Directory -Force -Path bin | Out-Null
+          go build -o bin/sfos-daemon.exe ./cmd/sfos-daemon
+          go build -o bin/sfos-chaos-gen.exe ./cmd/sfos-chaos-gen
+
+      - name: Run sfos-chaos-gen (--small)
+        shell: pwsh
+        working-directory: core
+        run: |
+          $repDir = Join-Path $env:RUNNER_TEMP "sfos-chaos-report"
+          .\bin\sfos-chaos-gen.exe --small --seed 42 --load-duration 10s --daemon-bin .\bin\sfos-daemon.exe --report-dir $repDir
+
+      - name: Upload Chaos Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sfos-chaos-report-windows
+          path: ${{ runner.temp }}/sfos-chaos-report/

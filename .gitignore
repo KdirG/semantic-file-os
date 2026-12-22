@@ -1,0 +1,30 @@
+# Build artifacts & binaries
+core/bin/
+app/src-tauri/binaries/*
+!app/src-tauri/binaries/.gitkeep
+app/src-tauri/resources/*.dll
+
+# Local databases & runtime data
+*.db
+*.db-wal
+*.db-shm
+.sfos/
+
+# Downloaded ONNX model weights (kept out of git, fetched via manifest)
+models/*.onnx
+models/*.onnx.data
+models/*.bin
+models/*.json
+!models/manifest.json
+
+# Node / SvelteKit / Tauri
+app/node_modules/
+app/build/
+app/.svelte-kit/
+app/src-tauri/target/
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

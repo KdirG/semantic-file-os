@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "models": [
+    {
+      "id": "multilingual-e5-small-int8",
+      "role": "embedding",
+      "dimension": 384,
+      "max_tokens": 512,
+      "quantization": "int8",
+      "approx_size_mb": 115,
+      "languages": ["tr", "en", "multilingual"],
+      "query_prefix": "query: ",
+      "passage_prefix": "passage: ",
+      "files": [
+        {
+          "name": "model_quantized.onnx",
+          "url": "https://huggingface.co/Xenova/multilingual-e5-small/resolve/main/onnx/model_quantized.onnx"
+        },
+        {
+          "name": "tokenizer.json",
+          "url": "https://huggingface.co/Xenova/multilingual-e5-small/resolve/main/tokenizer.json"
+        }
+      ]
+    },
+    {
+      "id": "pp-ocrv4-latin",
+      "role": "ocr",
+      "approx_size_mb": 18,
+      "languages": ["tr", "en", "latin"],
+      "files": []
+    }
+  ]
+}
