@@ -1,0 +1,6 @@
+* text=auto
+*.go linguist-detectable=true
+*.svelte linguist-detectable=true
+*.rs linguist-detectable=true
+*.ts linguist-detectable=true
+*.sql linguist-detectable=true
