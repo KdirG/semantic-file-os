@@ -1,5 +1,7 @@
 # Semantic File OS
 
+**Türkçe** | [English](README.en.md)
+
 Windows öncelikli, sıfır Python bağımlılıklı, yerel-öncelikli (local-first) dosya ve belge arama motoru.
 
 Belgelerinizi buluta göndermeden ve diskteki klasör düzeninizi bozmadan arka planda indeksler; metin, PDF, Office belgeleri ve görseller içinde doğal dille arama, sanal koleksiyonlar, kopya tespiti ve isteğe bağlı geri alınabilir yeniden adlandırma sunar.
@@ -97,8 +99,8 @@ Sorgular belgelerdeki kelimeleri aynen tekrarlamaz ve korpusta 20 adet benzer ya
 
 ### Windows Kurulum Paketi (Önerilen)
 GitHub **Releases** sayfasından en güncel kurulum paketini indirip çalıştırabilirsiniz:
-- `Semantic File OS_0.4.0_x64-setup.exe` (NSIS)
-- `Semantic File OS_0.4.0_x64_en-US.msi` (MSI)
+- `Semantic.File.OS_0.4.1_x64-setup.exe` (NSIS)
+- `Semantic.File.OS_0.4.1_x64_en-US.msi` (MSI)
 
 İlk çalıştırmada `multilingual-e5-small` (~115 MB) ve PP-OCRv4/v5 (~10 MB) modelleri `%APPDATA%\SemanticFileOS\models` altına otomatik indirilir; ilerleme uygulama içinde canlı gösterilir.
 

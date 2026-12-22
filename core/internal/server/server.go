@@ -548,6 +548,7 @@ func (s *Server) handleRenameSuggest(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		FileID int64  `json:"file_id"`
 		Mode   string `json:"mode"`
+		Lang   string `json:"lang"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.FileID <= 0 {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "valid file_id required"})
@@ -572,9 +573,17 @@ func (s *Server) handleRenameSuggest(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		fullText, _ := s.db.GetFileFullText(r.Context(), req.FileID, 3000)
-		sysPrompt := "Sen bir dosya adlandirma asistanisin. Yalnizca tek satirlik, ASCII karakterli, bosluksuz, alt cizgili bir dosya adi dondur (format: YYYY-MM-DD_Kategori_KisaBaslik" + filepath.Ext(sug.CurrentFilename) + "). Baska hicbir aciklama yazma."
-		userPrompt := fmt.Sprintf("Mevcut dosya adi: %s\nTahmini kategori: %s\nTahmini tarih: %s\n\nIcerik ozeti:\n%s",
-			sug.CurrentFilename, sug.CategoryLabel, sug.ExtractedDate, fullText)
+		lang := strings.ToLower(strings.TrimSpace(req.Lang))
+		var sysPrompt, userPrompt string
+		if lang == "en" {
+			sysPrompt = "You are a file naming assistant. Return ONLY a single-line ASCII filename without spaces, using underscores (format: YYYY-MM-DD_Category_ShortTitle" + filepath.Ext(sug.CurrentFilename) + "). Do not include any explanation."
+			userPrompt = fmt.Sprintf("Current filename: %s\nEstimated category: %s\nEstimated date: %s\n\nContent excerpt:\n%s",
+				sug.CurrentFilename, sug.CategoryLabel, sug.ExtractedDate, fullText)
+		} else {
+			sysPrompt = "Sen bir dosya adlandirma asistanisin. Yalnizca tek satirlik, ASCII karakterli, bosluksuz, alt cizgili bir dosya adi dondur (format: YYYY-MM-DD_Kategori_KisaBaslik" + filepath.Ext(sug.CurrentFilename) + "). Baska hicbir aciklama yazma."
+			userPrompt = fmt.Sprintf("Mevcut dosya adi: %s\nTahmini kategori: %s\nTahmini tarih: %s\n\nIcerik ozeti:\n%s",
+				sug.CurrentFilename, sug.CategoryLabel, sug.ExtractedDate, fullText)
+		}
 		rawName, cerr := prov.Chat(r.Context(), sysPrompt, userPrompt)
 		if cerr != nil {
 			writeJSON(w, http.StatusBadGateway, map[string]any{"error": cerr.Error()})
@@ -693,19 +702,37 @@ func (s *Server) handleRenameRevertAll(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleGeneralSettings(w http.ResponseWriter, r *http.Request) {
+	getLang := func(ctx context.Context) string {
+		if v, err := s.db.GetSetting(ctx, "ui_language"); err == nil && (v == "en" || v == "tr") {
+			return v
+		}
+		return "tr"
+	}
+
 	switch r.Method {
 	case http.MethodGet:
 		writeJSON(w, http.StatusOK, map[string]any{
 			"auto_rename_enabled": s.db.IsAutoRenameEnabled(r.Context()),
+			"language":            getLang(r.Context()),
 		})
 
 	case http.MethodPost:
 		var req struct {
-			AutoRenameEnabled *bool `json:"auto_rename_enabled"`
+			AutoRenameEnabled *bool   `json:"auto_rename_enabled"`
+			Language          *string `json:"language"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid JSON"})
 			return
+		}
+		if req.Language != nil {
+			lang := strings.ToLower(strings.TrimSpace(*req.Language))
+			if lang == "en" || lang == "tr" {
+				if err := s.db.SetSetting(r.Context(), "ui_language", lang); err != nil {
+					writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+					return
+				}
+			}
 		}
 		wasEnabled := s.db.IsAutoRenameEnabled(r.Context())
 		if req.AutoRenameEnabled != nil {
@@ -744,6 +771,7 @@ func (s *Server) handleGeneralSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, map[string]any{
 			"auto_rename_enabled": s.db.IsAutoRenameEnabled(r.Context()),
+			"language":            getLang(r.Context()),
 		})
 
 	default:
@@ -864,7 +892,8 @@ func (s *Server) handleAISummarize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		FileID int64 `json:"file_id"`
+		FileID int64  `json:"file_id"`
+		Lang   string `json:"lang"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.FileID <= 0 {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "valid file_id required"})
@@ -893,8 +922,15 @@ func (s *Server) handleAISummarize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sysPrompt := "Sen profesyonel bir belge analiz asistanisin. Verilen belgeyi Turkce olarak kisa, net ve yapilandirilmis Markdown formatinda ozetle: 1) Genel Ozet, 2) Kritik Bilgiler (Tarihler, Tutarlar, Taraflar), 3) Dikkat Edilmesi Gereken Maddeler."
-	userPrompt := fmt.Sprintf("Dosya: %s\n\nIcerik:\n%s", rec.Filename, text)
+	lang := strings.ToLower(strings.TrimSpace(req.Lang))
+	var sysPrompt, userPrompt string
+	if lang == "en" {
+		sysPrompt = "You are a professional document analyst. Summarize the document concisely in structured English Markdown: 1) Overview, 2) Key Details (Dates, Amounts, Parties), 3) Notable Clauses or Action Items."
+		userPrompt = fmt.Sprintf("File: %s\n\nContent:\n%s", rec.Filename, text)
+	} else {
+		sysPrompt = "Sen profesyonel bir belge analiz asistanisin. Verilen belgeyi Turkce olarak kisa, net ve yapilandirilmis Markdown formatinda ozetle: 1) Genel Ozet, 2) Kritik Bilgiler (Tarihler, Tutarlar, Taraflar), 3) Dikkat Edilmesi Gereken Maddeler."
+		userPrompt = fmt.Sprintf("Dosya: %s\n\nIcerik:\n%s", rec.Filename, text)
+	}
 
 	md, err := prov.Chat(r.Context(), sysPrompt, userPrompt)
 	if err != nil {
@@ -918,6 +954,7 @@ func (s *Server) handleAICompare(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		FileIDs []int64 `json:"file_ids"`
+		Lang    string  `json:"lang"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.FileIDs) < 2 || len(req.FileIDs) > 5 {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "karsilastirma icin 2 ile 5 arasinda belge secmelisiniz"})
@@ -946,7 +983,7 @@ func (s *Server) handleAICompare(w http.ResponseWriter, r *http.Request) {
 		}
 		text, _ := s.db.GetFileFullText(r.Context(), fid, perFileBudget)
 		filenames = append(filenames, rec.Filename)
-		docBlocks.WriteString(fmt.Sprintf("=== BELGE %d: %s ===\n%s\n\n", idx+1, rec.Filename, text))
+		docBlocks.WriteString(fmt.Sprintf("=== DOC %d: %s ===\n%s\n\n", idx+1, rec.Filename, text))
 	}
 	if len(filenames) < 2 {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "en az 2 gecerli belge bulunamadi"})
@@ -954,6 +991,9 @@ func (s *Server) handleAICompare(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sysPrompt := "Sen profesyonel bir belge karsilastirma uzmanisin. Verilen belgeleri Turkce Markdown formatinda karsilastir: 1) Ortak Noktalar, 2) Temel Farklar (Tutar, Tarih, Kosullar, Maddeler), 3) Ozet Karsilastirma Tablosu."
+	if strings.ToLower(strings.TrimSpace(req.Lang)) == "en" {
+		sysPrompt = "You are a professional document comparison specialist. Compare the provided documents in structured English Markdown: 1) Common Points, 2) Key Differences (Amounts, Dates, Terms, Clauses), 3) Summary Comparison Table."
+	}
 	md, err := prov.Chat(r.Context(), sysPrompt, docBlocks.String())
 	if err != nil {
 		writeJSON(w, http.StatusBadGateway, map[string]any{"error": err.Error()})

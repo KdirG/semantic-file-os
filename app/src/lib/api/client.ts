@@ -144,6 +144,7 @@ export function isTauriRuntime(): boolean {
 
 export async function waitForDaemonConfig(): Promise<DaemonConfig> {
 	if (!isTauriRuntime()) {
+		// Browser dev fallback (e.g. vite dev with manually started sfos-daemon)
 		return {
 			addr: 'http://127.0.0.1:47831',
 			token: localStorage.getItem('sfos_dev_token') || ''
@@ -200,9 +201,9 @@ export async function hideWindow(): Promise<void> {
 	}
 }
 
-export async function pickFolder(): Promise<string | null> {
+export async function pickFolder(title = 'İzlenecek Klasörü Seçin'): Promise<string | null> {
 	if (!isTauriRuntime()) return null;
-	const selected = await openDialog({ directory: true, multiple: false, title: 'İzlenecek Klasörü Seçin' });
+	const selected = await openDialog({ directory: true, multiple: false, title });
 	return typeof selected === 'string' ? selected : null;
 }
 
@@ -279,10 +280,10 @@ export class DaemonClient {
 		});
 	}
 
-	suggestRename(fileId: number, mode: 'heuristic' | 'llm' = 'heuristic') {
+	suggestRename(fileId: number, mode: 'heuristic' | 'llm' = 'heuristic', lang: 'tr' | 'en' = 'tr') {
 		return this.request<RenameSuggestion>(`/api/v1/rename/suggest?mode=${mode}`, {
 			method: 'POST',
-			body: JSON.stringify({ file_id: fileId, mode })
+			body: JSON.stringify({ file_id: fileId, mode, lang })
 		});
 	}
 
@@ -308,13 +309,13 @@ export class DaemonClient {
 	}
 
 	getGeneralSettings() {
-		return this.request<{ auto_rename_enabled: boolean }>('/api/v1/settings');
+		return this.request<{ auto_rename_enabled: boolean; language?: 'tr' | 'en' }>('/api/v1/settings');
 	}
 
-	saveGeneralSettings(autoRenameEnabled: boolean) {
-		return this.request<{ auto_rename_enabled: boolean }>('/api/v1/settings', {
+	saveGeneralSettings(opts: { auto_rename_enabled?: boolean; language?: 'tr' | 'en' }) {
+		return this.request<{ auto_rename_enabled: boolean; language?: 'tr' | 'en' }>('/api/v1/settings', {
 			method: 'POST',
-			body: JSON.stringify({ auto_rename_enabled: autoRenameEnabled })
+			body: JSON.stringify(opts)
 		});
 	}
 
@@ -374,17 +375,17 @@ export class DaemonClient {
 		return res.models || [];
 	}
 
-	summarizeFile(fileId: number) {
+	summarizeFile(fileId: number, lang: 'tr' | 'en' = 'tr') {
 		return this.request<AISummaryResponse>('/api/v1/ai/summarize', {
 			method: 'POST',
-			body: JSON.stringify({ file_id: fileId })
+			body: JSON.stringify({ file_id: fileId, lang })
 		});
 	}
 
-	compareFiles(fileIds: number[]) {
+	compareFiles(fileIds: number[], lang: 'tr' | 'en' = 'tr') {
 		return this.request<AICompareResponse>('/api/v1/ai/compare', {
 			method: 'POST',
-			body: JSON.stringify({ file_ids: fileIds })
+			body: JSON.stringify({ file_ids: fileIds, lang })
 		});
 	}
 
